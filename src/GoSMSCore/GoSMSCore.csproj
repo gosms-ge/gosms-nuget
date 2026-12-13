@@ -14,6 +14,7 @@
     <PackageTags>sms sms-api gosms.ge sms-sdk sms-gateway otp</PackageTags>
     <PackageIcon>logo.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Release notes for every version: https://github.com/gosms-ge/gosms-nuget/releases</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/gosms-ge/gosms-nuget</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
