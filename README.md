@@ -355,6 +355,10 @@ dotnet test
 
 The test suite uses xUnit and Moq to cover all 7 API endpoints, input validation, error handling, and request payload verification.
 
+### Live smoke test
+
+`dotnet run --project smoke` makes one real request to production with an invalid key and passes only when the API answers errorCode 100. It installs the latest GoSMSCore from NuGet; `-p:GoSmsVersion=6.2.0` tests exactly that version. CI runs it on the packed package before every publish, on the published package right after (`release.yml`), and daily (`.github/workflows/smoke.yml`).
+
 ## Versioning & Releases
 
 This project follows [Semantic Versioning](https://semver.org/) with automated releases via GitHub Actions.

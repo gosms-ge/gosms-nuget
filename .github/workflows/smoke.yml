@@ -1,0 +1,45 @@
+name: Live Smoke Test
+
+# Installs a PUBLISHED GoSMSCore from nuget.org and makes one real request with an invalid key
+# (expects errorCode 100). The daily run catches API-side changes that break published versions.
+# The check right after each release runs in release.yml (verify-published job), which knows the
+# exact version it published.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "GoSMSCore version to test (empty = latest on nuget.org)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test published package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install GoSMSCore from nuget.org
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-*}"   # "*" = latest stable; an explicit version is pinned exactly
+          echo "GOSMS_VERSION=$VERSION" >> "$GITHUB_ENV"
+          dotnet restore smoke -p:GoSmsVersion="$VERSION" --no-cache --force-evaluate \
+            --source https://api.nuget.org/v3/index.json
+
+      - name: Run smoke test
+        run: dotnet run --project smoke --no-restore -p:GoSmsVersion="$GOSMS_VERSION"

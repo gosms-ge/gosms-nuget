@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Live smoke test: installs the GoSMSCore PACKAGE (not the source project) and makes one real
+    request with an invalid key. Not part of GoSMSCore.sln, so `dotnet build/test` at the root skip it.
+
+    GoSmsVersion picks the package version: "*" (default) = latest on nuget.org,
+    or an exact version, e.g. -p:GoSmsVersion=6.2.0, restored from nuget.org or a local package source.
+    An exact version is pinned as the range [x.y.z]: a bare version would be a minimum and could
+    silently float to a newer release when the requested one is missing.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <GoSmsVersion Condition="'$(GoSmsVersion)' == ''">*</GoSmsVersion>
+    <GoSmsVersionRange>[$(GoSmsVersion)]</GoSmsVersionRange>
+    <GoSmsVersionRange Condition="'$(GoSmsVersion)' == '*'">*</GoSmsVersionRange>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GoSMSCore" Version="$(GoSmsVersionRange)" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>
