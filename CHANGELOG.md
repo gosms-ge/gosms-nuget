@@ -1,3 +1,13 @@
+## [6.2.1](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.0...v6.2.1) (2026-12-13)
+
+### Bug Fixes
+
+* keep the /api base path when building request URLs ([ff4021e](https://github.com/gosms-ge/gosms-nuget/commit/ff4021e17859b25d48f4d1bf7e991d979af4533b))
+
+### Other Changes
+
+* link GitHub releases from the NuGet package release notes ([fe5e567](https://github.com/gosms-ge/gosms-nuget/commit/fe5e56773e97d7375e9f5f09f7d2cedd15b90cfe))
+
 ## [6.2.0](https://github.com/gosms-ge/gosms-nuget/compare/v6.1.1...v6.2.0) (2026-03-03)
 
 ### Features

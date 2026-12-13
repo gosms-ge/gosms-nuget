@@ -6,14 +6,15 @@
     <Nullable>enable</Nullable>
     <Authors>GOSMS.GE</Authors>
     <Company>GoSMS</Company>
-    <Version>6.2.0</Version>
-    <AssemblyVersion>6.2.0.0</AssemblyVersion>
-    <FileVersion>6.2.0.0</FileVersion>
+    <Version>6.2.1</Version>
+    <AssemblyVersion>6.2.1.0</AssemblyVersion>
+    <FileVersion>6.2.1.0</FileVersion>
     <Description>GoSMS.GE SDK for .NET — send SMS, bulk SMS, OTP, check balance and message status.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>sms sms-api gosms.ge sms-sdk sms-gateway otp</PackageTags>
     <PackageIcon>logo.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Release notes for every version: https://github.com/gosms-ge/gosms-nuget/releases</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/gosms-ge/gosms-nuget</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
