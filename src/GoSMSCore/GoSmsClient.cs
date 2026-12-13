@@ -190,7 +190,12 @@ public class GoSmsClient : IGoSmsClient
         {
             var response = await BlacklistListAsync(page, ct);
             foreach (var item in response.Items)
+            {
+                // The last page makes no further request, so check here too or a cancelled
+                // caller would still receive the rest of an already-fetched page.
+                ct.ThrowIfCancellationRequested();
                 yield return item;
+            }
 
             if (string.IsNullOrEmpty(response.NextCursor))
                 yield break;
@@ -224,11 +229,13 @@ public class GoSmsClient : IGoSmsClient
     {
         if (items is null) throw new ArgumentNullException(paramName);
 
-        var list = items.ToList();
+        // Read at most max + 1 items: enough to reject an oversized batch without
+        // exhausting a large (or unbounded) lazy sequence.
+        var list = items.Take(max + 1).ToList();
         if (list.Count == 0)
             throw new ArgumentException("At least one item is required.", paramName);
         if (list.Count > max)
-            throw new ArgumentException($"At most {max} items are allowed per request (got {list.Count}).", paramName);
+            throw new ArgumentException($"At most {max} items are allowed per request.", paramName);
         if (list.Any(item => item is null))
             throw new ArgumentNullException(paramName, "Items must not be null.");
 

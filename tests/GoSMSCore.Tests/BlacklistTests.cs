@@ -276,6 +276,28 @@ public class BlacklistTests
             requests.Select(r => r.Uri.Query));
         Assert.Null(options.Cursor); // caller's options are not modified
     }
+
+    [Fact]
+    public async Task ListAll_StopsWithinAFetchedPage_WhenCancelled()
+    {
+        // Single (last) page: no further request would observe the token.
+        var (client, requests) = CreateClient(
+            Json(new { success = true, items = new[] { Item("995555000001", "t1"), Item("995555000002", "t2"), Item("995555000003", "t3") }, nextCursor = "" }));
+
+        using var cts = new CancellationTokenSource();
+        var seen = new List<string>();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var item in client.BlacklistListAllAsync(null, cts.Token))
+            {
+                seen.Add(item.Number);
+                cts.Cancel();
+            }
+        });
+
+        Assert.Equal(new[] { "995555000001" }, seen);
+        Assert.Single(requests);
+    }
 #endif
 
     #endregion
@@ -377,6 +399,29 @@ public class BlacklistTests
         await client.BlacklistAddAsync(Entries(1000));
         await client.BlacklistRemoveAsync(Entries(100));
         Assert.Equal(2, requests.Count);
+    }
+
+    [Fact]
+    public async Task Validation_RejectsOversizedLazySequence_WithoutExhaustingIt()
+    {
+        var (client, requests) = CreateClient();
+        var pulled = 0;
+        IEnumerable<BlacklistEntry> Endless()
+        {
+            for (var i = 0; ; i++)
+            {
+                pulled++;
+                yield return new BlacklistEntry("9955550" + i.ToString("D5"));
+            }
+        }
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.BlacklistRemoveAsync(Endless()));
+        Assert.Equal(101, pulled); // max (100) + 1, never the whole sequence
+
+        pulled = 0;
+        await Assert.ThrowsAsync<ArgumentException>(() => client.BlacklistAddAsync(Endless()));
+        Assert.Equal(1001, pulled);
+        Assert.Empty(requests);
     }
 
     #endregion
