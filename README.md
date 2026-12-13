@@ -166,6 +166,101 @@ if (sender.Success)
     Console.WriteLine("Sender name created. Wait for approval before using it.");
 ```
 
+### Public Blacklist API
+
+Manage opt-outs (numbers that must not receive advertising) from your own system. These four
+methods need the API key to have the matching blacklist permission — **read** for check/list,
+**write** for add, **delete** for remove (error `119` otherwise). Unlike every other endpoint, the
+API key is sent **only in the `X-Api-Key` header** (never in the body or query); the SDK handles that.
+
+#### Check numbers
+
+```csharp
+var check = await sms.BlacklistCheckAsync(new[] { "995555111111", "995555222222" });
+foreach (var r in check.Results)
+    Console.WriteLine($"{r.Input}: {(r.Invalid ? "invalid" : r.Blocked ? "blocked" : "ok")}");
+
+// Only opt-outs for one short code (noSmsNumber). Without it, any opt-out in the
+// organization blocks the number - the same rule /sendsms uses.
+var forShortCode = await sms.BlacklistCheckAsync(new[] { "995555111111" }, destinationAddr: "995322000000");
+```
+
+1-1000 numbers per request.
+
+#### List / sync the blacklist
+
+The list endpoint is a feed ordered by `UpdatedAt`. Follow `NextCursor` until it is an empty string.
+
+- **Without `UpdatedSince`** you get the current entries only (a snapshot); removed entries are left out.
+- **With `UpdatedSince`** you get everything changed at or after that time, **including removed entries**
+  (`Deleted = true`). The bound is inclusive, so the last entry of the previous sync comes back again —
+  make your upsert idempotent.
+
+```csharp
+// Full snapshot, page by page
+string? cursor = null;
+do
+{
+    var page = await sms.BlacklistListAsync(new BlacklistListOptions { Cursor = cursor, Limit = 500 });
+    foreach (var item in page.Items)
+        Save(item.Number, item.DestinationAddr);
+    cursor = page.NextCursor;
+} while (!string.IsNullOrEmpty(cursor));
+
+// Incremental sync from the last UpdatedAt you stored (.NET 8+: walks all pages for you)
+await foreach (var item in sms.BlacklistListAllAsync(new BlacklistListOptions { UpdatedSince = lastUpdatedAt }))
+{
+    if (item.Deleted) Remove(item.Number, item.DestinationAddr);
+    else Save(item.Number, item.DestinationAddr);
+    lastUpdatedAt = item.UpdatedAt;
+}
+```
+
+`BlacklistListOptions` (all optional):
+
+| Property | Description |
+|----------|-------------|
+| `DestinationAddr` | `null` = all entries; `""` = only entries **without** a short code (sent as `destinationAddr=`); a value = only that short code |
+| `Number` | Number prefix |
+| `UpdatedSince` | RFC 3339 timestamp, or an `UpdatedAt` value returned by this API |
+| `Cursor` | `NextCursor` from the previous page |
+| `Limit` | Page size, 1-500 (default 100) |
+
+`BlacklistListAllAsync` is available on .NET 8 builds only (`IAsyncEnumerable` would need an extra
+dependency on .NET Standard 2.0); there, loop over `BlacklistListAsync` as shown above.
+
+#### Add numbers
+
+```csharp
+var added = await sms.BlacklistAddAsync(new[]
+{
+    new BlacklistEntry("995555111111"),                  // organization-wide
+    new BlacklistEntry("995555222222", "995322000000"),  // for one short code
+});
+foreach (var r in added.Results)
+    Console.WriteLine($"{r.Input}: {r.Status} {r.Error}"); // added | exists | invalid
+```
+
+1-1000 entries per request.
+
+#### Remove numbers
+
+> **Removing a number lets advertising reach that person again.** Only do it when the person asked
+> to receive messages again.
+
+Needs the blacklist **delete** permission, which only a GoSMS.ge admin can enable for an API key.
+Limits: **100 entries per request** and **1000 removals per API key per day** (Tbilisi time; error `117`
+when the daily limit is reached).
+
+```csharp
+var removed = await sms.BlacklistRemoveAsync(new[] { new BlacklistEntry("995555111111") });
+foreach (var r in removed.Results)
+    Console.WriteLine($"{r.Input}: {r.Status}"); // removed | not_found | invalid
+```
+
+The SDK validates batch sizes before sending (check/add 1-1000, remove 1-100, list `Limit` 1-500)
+and throws `ArgumentException` / `ArgumentOutOfRangeException`.
+
 ## Error Handling
 
 The SDK throws `GoSmsApiException` for API errors with typed error codes:
@@ -223,6 +318,13 @@ builder.Services.AddGoSmsClient(options =>
 });
 ```
 
+### User-Agent
+
+Every request carries a `User-Agent` header identifying the SDK, e.g.
+`gosms-dotnet/6.3.0 dotnet/8.0.11` (SDK version, then .NET runtime version). If you set your own
+User-Agent on the `HttpClient` (`httpClient.DefaultRequestHeaders.UserAgent`), the SDK keeps yours.
+The value is also available as `SdkUserAgent.Value`.
+
 ## API Reference
 
 ### `IGoSmsClient` Interface
@@ -236,6 +338,11 @@ builder.Services.AddGoSmsClient(options =>
 | `CheckStatusAsync(messageId, ct?)` | Check message delivery status |
 | `CheckBalanceAsync(ct?)` | Check account SMS balance |
 | `CreateSenderAsync(name, ct?)` | Register a new sender name |
+| `BlacklistCheckAsync(numbers, destinationAddr?, ct?)` | Check whether numbers are blacklisted (1-1000) |
+| `BlacklistListAsync(options?, ct?)` | Read one page of the blacklist feed |
+| `BlacklistListAllAsync(options?, ct?)` | Iterate all pages of the feed (.NET 8 only) |
+| `BlacklistAddAsync(entries, ct?)` | Add numbers to the blacklist (1-1000) |
+| `BlacklistRemoveAsync(entries, ct?)` | Remove numbers from the blacklist (1-100, delete permission) |
 
 All methods accept an optional `CancellationToken` parameter.
 
@@ -345,7 +452,10 @@ All methods accept an optional `CancellationToken` parameter.
 | `AccountLocked` | 110 | Account is locked |
 | `OtpExpired` | 111 | OTP code has expired |
 | `OtpAlreadyUsed` | 112 | OTP code already used |
-| `InvalidNoSmsNumber` | 113 | Invalid NoSMS number |
+| `InvalidNoSmsNumber` | 113 | Invalid NoSMS number / blacklist `destinationAddr` |
+| `BlacklistDeleteLimitReached` | 117 | Daily blacklist removal limit reached for this API key |
+| `TemporarilyUnavailable` | 118 | Too many requests or temporarily unavailable — retry later |
+| `BlacklistPermissionDenied` | 119 | API key lacks the blacklist read/write/delete permission |
 
 ## Testing
 
@@ -353,7 +463,7 @@ All methods accept an optional `CancellationToken` parameter.
 dotnet test
 ```
 
-The test suite uses xUnit and Moq to cover all 7 API endpoints, input validation, error handling, and request payload verification.
+The test suite uses xUnit and Moq (mocked `HttpMessageHandler`, no network calls) to cover every API endpoint, input validation, error handling, and request payload verification. It runs on .NET 8 and on .NET 6, which exercises the .NET Standard 2.0 build.
 
 ## Versioning & Releases
 
