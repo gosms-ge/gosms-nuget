@@ -143,7 +143,7 @@ public class GoSmsClient : IGoSmsClient
 
     private async Task<(TResponse, System.Net.Http.Headers.HttpResponseHeaders)> PostAsync<TResponse>(string path, Dictionary<string, object> payload, CancellationToken ct)
     {
-        using var response = await _httpClient.PostAsJsonAsync(path, payload, JsonOptions, ct);
+        using var response = await _httpClient.PostAsJsonAsync(BuildUri(path), payload, JsonOptions, ct);
         var headers = response.Headers;
 
 #if NETSTANDARD2_0
@@ -189,6 +189,18 @@ public class GoSmsClient : IGoSmsClient
         }
 
         return (result, headers);
+    }
+
+    /// <summary>
+    /// Joins <paramref name="path"/> onto the client's base URL (the HttpClient's BaseAddress, or
+    /// <see cref="GoSmsClientOptions.BaseUrl"/> when none is set). Plain relative resolution would
+    /// drop the base path: "https://api.gosms.ge/api" + "/sendsms" resolves to
+    /// "https://api.gosms.ge/sendsms", which the API does not serve.
+    /// </summary>
+    internal Uri BuildUri(string path)
+    {
+        var baseUrl = _httpClient.BaseAddress?.AbsoluteUri ?? _options.BaseUrl;
+        return new Uri(baseUrl.TrimEnd('/') + "/" + path.TrimStart('/'), UriKind.Absolute);
     }
 
     private static int? ExtractRetryAfter(System.Net.Http.Headers.HttpResponseHeaders headers)
