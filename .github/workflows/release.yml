@@ -120,6 +120,25 @@ jobs:
           sed -i "s|<AssemblyVersion>[^<]*</AssemblyVersion>|<AssemblyVersion>${NEW_VERSION}.0</AssemblyVersion>|" src/GoSMSCore/GoSMSCore.csproj
           sed -i "s|<FileVersion>[^<]*</FileVersion>|<FileVersion>${NEW_VERSION}.0</FileVersion>|" src/GoSMSCore/GoSMSCore.csproj
 
+      # Pre-publish gate: pack the version about to be released and make one real request through
+      # the PACKAGE (smoke/ consumes it like a customer would). Runs before the version commit and tag,
+      # so a failure leaves no half-done release. The publish job re-packs from the tag as before.
+      - name: Setup .NET (smoke gate)
+        if: steps.bump.outputs.released == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Live smoke test of the packed package
+        if: steps.bump.outputs.released == 'true'
+        run: |
+          NEW_VERSION=${{ steps.bump.outputs.new_version }}
+          dotnet build src/GoSMSCore/GoSMSCore.csproj -c Release
+          dotnet pack src/GoSMSCore/GoSMSCore.csproj -c Release --no-build -o "$RUNNER_TEMP/smoke-nupkg"
+          dotnet restore smoke -p:GoSmsVersion="$NEW_VERSION" \
+            --source "$RUNNER_TEMP/smoke-nupkg" --source https://api.nuget.org/v3/index.json
+          dotnet run --project smoke --no-restore -p:GoSmsVersion="$NEW_VERSION"
+
       - name: Generate changelog entry
         if: steps.bump.outputs.released == 'true'
         run: |
