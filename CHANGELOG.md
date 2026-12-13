@@ -1,3 +1,9 @@
+## [6.2.2](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.1...v6.2.2) (2026-12-13)
+
+### Other Changes
+
+* publish to NuGet with Trusted Publishing ([46ddac8](https://github.com/gosms-ge/gosms-nuget/commit/46ddac8937d5bfdf321c8a4edf4096f2649f99c3))
+
 ## [6.2.1](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.0...v6.2.1) (2026-12-13)
 
 ### Bug Fixes
