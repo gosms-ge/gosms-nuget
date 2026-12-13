@@ -479,6 +479,53 @@ public class GoSmsClientTests
 
     #endregion
 
+    #region Base URL
+
+    [Theory]
+    [InlineData("https://api.gosms.ge/api")]
+    [InlineData("https://api.gosms.ge/api/")]
+    public async Task Requests_KeepTheBaseUrlPath(string baseUrl)
+    {
+        HttpRequestMessage? capturedRequest = null;
+        var handler = new Mock<HttpMessageHandler>();
+        handler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .Callback<HttpRequestMessage, CancellationToken>((req, _) => capturedRequest = req)
+            .ReturnsAsync(JsonResponse(new { success = true, balance = 1 }));
+
+        var httpClient = new HttpClient(handler.Object) { BaseAddress = new Uri(baseUrl) };
+        var client = new GoSmsClient(httpClient, Options.Create(_options));
+
+        await client.CheckBalanceAsync();
+
+        Assert.Equal("https://api.gosms.ge/api/sms-balance", capturedRequest!.RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task Requests_UseOptionsBaseUrl_WhenHttpClientHasNoBaseAddress()
+    {
+        HttpRequestMessage? capturedRequest = null;
+        var handler = new Mock<HttpMessageHandler>();
+        handler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .Callback<HttpRequestMessage, CancellationToken>((req, _) => capturedRequest = req)
+            .ReturnsAsync(JsonResponse(new { success = true, balance = 1 }));
+
+        var client = new GoSmsClient(new HttpClient(handler.Object), Options.Create(_options));
+
+        await client.CheckBalanceAsync();
+
+        Assert.Equal("https://api.gosms.ge/api/sms-balance", capturedRequest!.RequestUri!.AbsoluteUri);
+    }
+
+    #endregion
+
     #region Rate Limit Headers
 
     [Fact]
