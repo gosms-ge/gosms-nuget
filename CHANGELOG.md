@@ -1,3 +1,10 @@
+## [6.2.3](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.2...v6.2.3) (2026-12-13)
+
+### Other Changes
+
+* pin smoke versions, retry 5xx API errors, verify the release in release.yml ([78d8cde](https://github.com/gosms-ge/gosms-nuget/commit/78d8cde213a136b458a85f1b184d80130b9f0055))
+* add live smoke test before publish and daily ([02febec](https://github.com/gosms-ge/gosms-nuget/commit/02febec72f768b8b83ff601dd7974bc8fc55f524))
+
 ## [6.2.2](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.1...v6.2.2) (2026-12-13)
 
 ### Other Changes
