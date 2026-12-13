@@ -185,6 +185,11 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     if: needs.release.outputs.released == 'true'
+    # id-token: nuget.org Trusted Publishing (OIDC) instead of a long-lived API key.
+    # contents: needed by the GitHub release step (job permissions replace the top-level ones).
+    permissions:
+      contents: write
+      id-token: write
 
     steps:
       - name: Checkout at tag
@@ -206,8 +211,17 @@ jobs:
       - name: Pack
         run: dotnet pack src/GoSMSCore/GoSMSCore.csproj -c Release --no-build -o ./nupkg
 
+      # Exchanges the GitHub OIDC token for a short-lived nuget.org API key. Requires the
+      # Trusted Publishing policy on nuget.org (owner levart, repo gosms-ge/gosms-nuget,
+      # workflow release.yml, no environment, package GoSMSCore).
+      - name: NuGet login (Trusted Publishing)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: levart
+
       - name: Publish to NuGet.org
-        run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
