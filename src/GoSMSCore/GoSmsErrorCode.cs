@@ -16,4 +16,10 @@ public static class GoSmsErrorCode
     public const int OtpExpired = 111;
     public const int OtpAlreadyUsed = 112;
     public const int InvalidNoSmsNumber = 113;
+    /// <summary>Blacklist: the daily removal limit (1000 per API key, Tbilisi time) is reached.</summary>
+    public const int BlacklistDeleteLimitReached = 117;
+    /// <summary>Too many requests or the service is temporarily unavailable. Retryable.</summary>
+    public const int TemporarilyUnavailable = 118;
+    /// <summary>Blacklist: the API key lacks the read, write or delete permission the call needs.</summary>
+    public const int BlacklistPermissionDenied = 119;
 }

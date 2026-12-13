@@ -526,6 +526,69 @@ public class GoSmsClientTests
 
     #endregion
 
+    #region User-Agent
+
+    private const string UserAgentPattern = @"^gosms-dotnet/\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)? dotnet/\d+\.\d+\.\d+(\.\d+)?$";
+
+    private (GoSmsClient client, List<HttpRequestMessage> requests) CreateCapturingClient(
+        Func<HttpResponseMessage> respond, Action<HttpClient>? configure = null)
+    {
+        var requests = new List<HttpRequestMessage>();
+        var handler = new Mock<HttpMessageHandler>();
+        handler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .Callback<HttpRequestMessage, CancellationToken>((req, _) => requests.Add(req))
+            .ReturnsAsync(respond);
+
+        var httpClient = new HttpClient(handler.Object) { BaseAddress = new Uri(_options.BaseUrl) };
+        configure?.Invoke(httpClient);
+        return (new GoSmsClient(httpClient, Options.Create(_options)), requests);
+    }
+
+    private static string? UserAgentOf(HttpRequestMessage request) =>
+        request.Headers.TryGetValues("User-Agent", out var values) ? string.Join(" ", values) : null;
+
+    [Fact]
+    public async Task UserAgent_SentOnExistingEndpoint()
+    {
+        var (client, requests) = CreateCapturingClient(() => JsonResponse(new { success = true, balance = 1 }));
+
+        await client.CheckBalanceAsync();
+
+        var ua = UserAgentOf(requests.Single());
+        Assert.NotNull(ua);
+        Assert.Matches(UserAgentPattern, ua);
+        Assert.Equal(SdkUserAgent.Value, ua);
+        Assert.StartsWith($"gosms-dotnet/{SdkUserAgent.SdkVersion} dotnet/{Environment.Version}", ua);
+    }
+
+    [Fact]
+    public async Task UserAgent_CallerSetOnHttpClient_IsNotOverridden()
+    {
+        var (client, requests) = CreateCapturingClient(
+            () => JsonResponse(new { success = true, balance = 1 }),
+            http => http.DefaultRequestHeaders.UserAgent.ParseAdd("my-app/1.0"));
+
+        await client.CheckBalanceAsync();
+
+        // HttpClient merges its default headers into the request: only the caller's value, no SDK value added.
+        Assert.Equal("my-app/1.0", UserAgentOf(requests.Single()));
+    }
+
+    [Fact]
+    public void SdkVersion_ComesFromTheAssemblyVersion()
+    {
+        var assemblyVersion = typeof(GoSmsClient).Assembly.GetName().Version!;
+        Assert.Matches(@"^\d+\.\d+\.\d+", SdkUserAgent.SdkVersion);
+        Assert.DoesNotContain("+", SdkUserAgent.SdkVersion);
+        Assert.StartsWith($"{assemblyVersion.Major}.{assemblyVersion.Minor}.{assemblyVersion.Build}", SdkUserAgent.SdkVersion);
+    }
+
+    #endregion
+
     #region Rate Limit Headers
 
     [Fact]
