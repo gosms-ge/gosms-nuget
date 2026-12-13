@@ -1,3 +1,19 @@
+## [6.3.0](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.3...v6.3.0) (2026-12-13)
+
+### Features
+
+* add public blacklist API ([edeca5e](https://github.com/gosms-ge/gosms-nuget/commit/edeca5e90d61b39f4eb9ef27adbfb50566fbc604))
+* send SDK User-Agent header ([3216866](https://github.com/gosms-ge/gosms-nuget/commit/32168664bdfde1956b14dc8c310b32f0fae44980))
+
+### Bug Fixes
+
+* honour cancellation within a page and cap batch reads ([33bea3e](https://github.com/gosms-ge/gosms-nuget/commit/33bea3e1131a24313a6a4179b5df1b3f4b651a8a))
+* keep the /api base path when building request URLs ([0a898ca](https://github.com/gosms-ge/gosms-nuget/commit/0a898cac7f52aa955dae9c8aeef6ad519945e799))
+
+### Other Changes
+
+* run the suite against the netstandard2.0 build as well ([2b85c3a](https://github.com/gosms-ge/gosms-nuget/commit/2b85c3a53b069964033799e27c92fb99b56196e8))
+
 ## [6.2.3](https://github.com/gosms-ge/gosms-nuget/compare/v6.2.2...v6.2.3) (2026-12-13)
 
 ### Other Changes
