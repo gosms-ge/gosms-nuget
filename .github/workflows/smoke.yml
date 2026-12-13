@@ -1,14 +1,18 @@
 name: Live Smoke Test
 
-# Installs the PUBLISHED GoSMSCore from nuget.org and makes one real request with an invalid key
-# (expects errorCode 100). Catches broken releases and API-side changes that break published versions.
+# Installs a PUBLISHED GoSMSCore from nuget.org and makes one real request with an invalid key
+# (expects errorCode 100). The daily run catches API-side changes that break published versions.
+# The check right after each release runs in release.yml (verify-published job), which knows the
+# exact version it published.
 on:
-  workflow_run:
-    workflows: ["Release and Publish"]
-    types: [completed]
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "GoSMSCore version to test (empty = latest on nuget.org)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -17,11 +21,9 @@ jobs:
   smoke:
     name: Smoke test published package
     runs-on: ubuntu-24.04
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    timeout-minutes: 20
+    timeout-minutes: 10
 
     steps:
-      # Default branch: after a release it holds the bumped <Version> that was just published.
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -32,29 +34,12 @@ jobs:
 
       - name: Install GoSMSCore from nuget.org
         env:
-          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [ "$EVENT" = "workflow_run" ]; then
-            # Right after a publish: wait for exactly that version (nuget.org takes a while to index).
-            VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/GoSMSCore/GoSMSCore.csproj)
-            TRIES=20
-          else
-            VERSION='*'   # latest stable
-            TRIES=1
-          fi
+          VERSION="${INPUT_VERSION:-*}"   # "*" = latest stable; an explicit version is pinned exactly
           echo "GOSMS_VERSION=$VERSION" >> "$GITHUB_ENV"
-          for i in $(seq 1 "$TRIES"); do
-            if dotnet restore smoke -p:GoSmsVersion="$VERSION" --no-cache --force-evaluate \
-                 --source https://api.nuget.org/v3/index.json; then
-              exit 0
-            fi
-            if [ "$i" -lt "$TRIES" ]; then
-              echo "GoSMSCore $VERSION not available yet ($i/$TRIES); retrying in 30s"
-              sleep 30
-            fi
-          done
-          echo "GoSMSCore $VERSION could not be installed from nuget.org"
-          exit 1
+          dotnet restore smoke -p:GoSmsVersion="$VERSION" --no-cache --force-evaluate \
+            --source https://api.nuget.org/v3/index.json
 
       - name: Run smoke test
         run: dotnet run --project smoke --no-restore -p:GoSmsVersion="$GOSMS_VERSION"

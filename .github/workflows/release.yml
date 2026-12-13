@@ -251,3 +251,45 @@ jobs:
           files: ./nupkg/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  verify-published:
+    name: Smoke test published package
+    needs: [release, publish]
+    runs-on: ubuntu-24.04
+    if: needs.release.outputs.released == 'true'
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # Exactly the version this run published (smoke/ pins it as [x.y.z]); nuget.org can take
+      # several minutes to index a new version, so retry for up to ~10 minutes.
+      - name: Install the published version from nuget.org
+        env:
+          VERSION: ${{ needs.release.outputs.new_version }}
+        run: |
+          for i in $(seq 1 20); do
+            if dotnet restore smoke -p:GoSmsVersion="$VERSION" --no-cache --force-evaluate \
+                 --source https://api.nuget.org/v3/index.json; then
+              exit 0
+            fi
+            if [ "$i" -lt 20 ]; then
+              echo "GoSMSCore $VERSION not available yet ($i/20); retrying in 30s"
+              sleep 30
+            fi
+          done
+          echo "GoSMSCore $VERSION could not be installed from nuget.org"
+          exit 1
+
+      - name: Run smoke test
+        env:
+          VERSION: ${{ needs.release.outputs.new_version }}
+        run: dotnet run --project smoke --no-restore -p:GoSmsVersion="$VERSION"

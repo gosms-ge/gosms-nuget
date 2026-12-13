@@ -2,7 +2,8 @@
 // invalid key, through the SDK's public API exactly as a customer uses it (AddGoSmsClient + DI).
 // PASS only when the SDK throws GoSmsApiException with ErrorCode 100 (invalid API key): that proves
 // the URL, method, encoding, response parsing and error mapping work end to end.
-// Retries (3 attempts, 10 s apart) only on network errors and HTTP 5xx.
+// Retries (3 attempts, 10 s apart) only on network errors and HTTP 5xx (including a 5xx whose body
+// carries a JSON errorCode, which the SDK surfaces as GoSmsApiException).
 //
 //   dotnet run --project smoke                          # latest GoSMSCore from nuget.org
 //   dotnet run --project smoke -p:GoSmsVersion=6.2.0    # a specific version
@@ -12,6 +13,7 @@ using System.Reflection;
 using GoSMSCore;
 using GoSMSCore.Exceptions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 
 const string InvalidKey = "invalid-smoke-test-key";
 const int Attempts = 3;
@@ -28,16 +30,27 @@ services.AddGoSmsClient(o =>
     o.Sender = "SMOKE";
     if (!string.IsNullOrEmpty(baseUrl)) o.BaseUrl = baseUrl!;
 });
+// Record the HTTP status of every response on the SDK's HttpClient. AddGoSmsClient registers it through
+// IHttpClientFactory, so a handler added to all factory clients sits in its pipeline (any SDK version).
+var lastStatus = new StatusRecorder();
+services.ConfigureAll<HttpClientFactoryOptions>(o =>
+    o.HttpMessageHandlerBuilderActions.Add(b => b.AdditionalHandlers.Add(new StatusHandler(lastStatus))));
 using var provider = services.BuildServiceProvider();
 var client = provider.GetRequiredService<IGoSmsClient>();
 
 for (var attempt = 1; attempt <= Attempts; attempt++)
 {
     string retryReason;
+    lastStatus.Code = null;
     try
     {
         var balance = await client.CheckBalanceAsync();
         return Fail($"call succeeded with an invalid key (balance {balance.Balance}); expected errorCode 100");
+    }
+    catch (Exception ex) when (lastStatus.Code >= 500)
+    {
+        // Server-side trouble, whatever the SDK turned it into (e.g. 503 + {"errorCode":118}).
+        retryReason = $"HTTP {lastStatus.Code}: {ex.GetType().Name}: {ex.Message}";
     }
     catch (GoSmsApiException ex) when (ex.ErrorCode == GoSmsErrorCode.InvalidApiKey)
     {
@@ -76,4 +89,19 @@ static int Fail(string reason)
 {
     Console.Error.WriteLine($"FAIL: {reason}");
     return 1;
+}
+
+sealed class StatusRecorder
+{
+    public int? Code;
+}
+
+sealed class StatusHandler(StatusRecorder recorder) : DelegatingHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var response = await base.SendAsync(request, ct);
+        recorder.Code = (int)response.StatusCode;
+        return response;
+    }
 }
