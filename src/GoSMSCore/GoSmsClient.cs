@@ -143,7 +143,22 @@ public class GoSmsClient : IGoSmsClient
 
     private async Task<(TResponse, System.Net.Http.Headers.HttpResponseHeaders)> PostAsync<TResponse>(string path, Dictionary<string, object> payload, CancellationToken ct)
     {
-        using var response = await _httpClient.PostAsJsonAsync(BuildUri(path), payload, JsonOptions, ct);
+        // Not disposed, like HttpClient.PostAsync: JsonContent holds no unmanaged resources.
+        var request = new HttpRequestMessage(HttpMethod.Post, BuildUri(path))
+        {
+            Content = JsonContent.Create(payload, options: JsonOptions)
+        };
+
+        return await SendRequestAsync<TResponse>(request, ct);
+    }
+
+    private async Task<(TResponse, System.Net.Http.Headers.HttpResponseHeaders)> SendRequestAsync<TResponse>(HttpRequestMessage request, CancellationToken ct)
+    {
+        // Identify the SDK unless the caller already set their own User-Agent on the HttpClient.
+        if (_httpClient.DefaultRequestHeaders.UserAgent.Count == 0)
+            request.Headers.TryAddWithoutValidation("User-Agent", SdkUserAgent.Value);
+
+        using var response = await _httpClient.SendAsync(request, ct);
         var headers = response.Headers;
 
 #if NETSTANDARD2_0
